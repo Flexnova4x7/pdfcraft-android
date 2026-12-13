@@ -68,8 +68,7 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * More: a header (name, "PDF · modified", Print, Star) over the viewer's commands in the
- * reference's order. Drill-in rows (with a chevron) open their own sheet.
+ * More: a header (name, "PDF · modified", Print, Star) over essential viewer commands.
  */
 @Composable
 fun MoreSheet(vm: AppViewModel, doc: OpenDocument) {
@@ -80,7 +79,6 @@ fun MoreSheet(vm: AppViewModel, doc: OpenDocument) {
     }
     val bookmarked = vm.bookmarks.isBookmarked(doc, doc.viewer.currentPage)
     val starred = vm.isStarred(doc)
-    // like the reference, the sheet opens part way and rises to full height once its list scrolls
     val scroll = rememberScrollState()
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(scroll.value > 0) { if (scroll.value > 0) expanded = true }
@@ -112,27 +110,17 @@ fun MoreSheet(vm: AppViewModel, doc: OpenDocument) {
         }
         SheetDivider()
         Column(Modifier.verticalScroll(scroll).padding(top = 5.dp)) {
-            // not in the reference: Extra Features adds it (#55)
             if (vm.propertiesInMenu) SheetRow(LucideIcons.Info, stringResource(R.string.sheet_properties), { ctl.sheet = ViewerSheet.Properties }, chevron = true)
             SheetRow(LucideIcons.Glasses, stringResource(R.string.sheet_view_settings), { ctl.sheet = ViewerSheet.ViewSettings }, chevron = true)
             SheetRow(LucideIcons.LayoutGrid, stringResource(R.string.sheet_pages), { close(); ctl.pagesOpen = true }, chevron = true)
             if (doc.info.attachments > 0u) SheetRow(LucideIcons.Paperclip, stringResource(R.string.sheet_attachments), { ctl.sheet = ViewerSheet.Attachments }, chevron = true)
             SheetRow(LucideIcons.Bookmark, stringResource(R.string.sheet_bookmarks_contents), { ctl.sheet = ViewerSheet.Bookmarks }, chevron = true)
             SheetRow(LucideIcons.MessagesSquare, stringResource(R.string.sheet_comment_list), { ctl.sheet = ViewerSheet.Comments }, chevron = true)
-            SheetRow(LucideIcons.ShieldCheck, stringResource(R.string.sign_signatures), { ctl.sheet = ViewerSheet.Signatures }, chevron = true)
             SheetRow(
                 if (bookmarked) LucideIcons.BookmarkMinus else LucideIcons.BookmarkPlus,
                 stringResource(if (bookmarked) R.string.sheet_remove_bookmark else R.string.sheet_add_bookmark),
                 { close(); vm.toggleBookmark(doc) },
             )
-            SheetRow(LucideIcons.Volume2, stringResource(R.string.common_tool_read_aloud), { close(); vm.startReadAloud(doc) })
-            SheetRow(LucideIcons.FilePenLine, stringResource(R.string.common_tool_edit_pdf), { close(); vm.enterTool(doc, ViewerTool.Edit) })
-            GroupDivider()
-            SheetRow(LucideIcons.FileOutput, stringResource(R.string.sheet_export_as), { close(); vm.openExport(doc) })
-            SheetRow(LucideIcons.FileArchive, stringResource(R.string.common_tool_compress), { close(); vm.openCompress(doc) })
-            SheetRow(LucideIcons.Combine, stringResource(R.string.common_tool_combine), { close(); vm.openCombine(doc) })
-            SheetRow(LucideIcons.FileLock2, stringResource(R.string.common_tool_set_password), { close(); vm.openProtect(doc) })
-            SheetRow(LucideIcons.FilePlus2, stringResource(R.string.common_tool_create_pdf), { close(); vm.openCreate() })
             if (doc.info.undo != null || doc.info.redo != null) {
                 GroupDivider()
                 doc.info.undo?.let { SheetRow(LucideIcons.Undo2, stringResource(R.string.sheet_undo_action, it), { close(); vm.undo(doc) }) }
@@ -196,7 +184,6 @@ fun PropertiesSheet(vm: AppViewModel, doc: OpenDocument) {
                 section(R.string.props_section_advanced)
                 prop(R.string.props_creator, info.creator)
                 prop(R.string.props_producer, info.producer)
-                // the PDF's own dates, apart from the file's Modified above
                 prop(R.string.props_pdf_created, pdfDateLabel(info.created))
                 prop(R.string.props_pdf_modified, pdfDateLabel(info.modified))
                 prop(R.string.props_version, info.pdfVersion)
@@ -295,7 +282,6 @@ fun BookmarksSheet(vm: AppViewModel, doc: OpenDocument) {
     LaunchedEffect(doc.info.generation) { outline = vm.outline(doc) }
     val hasOutline = doc.info.hasOutline
     var tab by remember { mutableStateOf(if (hasOutline) 0 else 1) }
-    // the outline level shown: the index of its parent entry (-1: the top level)
     var parent by remember { mutableStateOf(-1) }
     var renaming by remember { mutableStateOf<Int?>(null) }
     PdfSheet(onDismiss = { ctl.sheet = ViewerSheet.None }, maxHeightFraction = 0.69f, fill = true) {
@@ -321,7 +307,6 @@ fun BookmarksSheet(vm: AppViewModel, doc: OpenDocument) {
                 else -> {
                     val level = if (parent < 0) 0u else all[parent].level + 1u
                     val start = parent + 1
-                    // the entries of this level under `parent`: until the level rises back above it
                     val entries = buildList {
                         var i = start
                         while (i < all.size) {
@@ -414,7 +399,6 @@ private fun UserBookmarkRow(name: String, page: Int, renaming: Boolean, onOpen: 
     val c = pdfColors
     var menu by remember { mutableStateOf(false) }
     var text by remember(renaming) { mutableStateOf(name) }
-    // a long press opens Rename / Delete / Delete all, as the reference's list does
     Row(
         Modifier.fillMaxWidth().combinedClickable(enabled = !renaming, onClick = onOpen, onLongClick = { menu = true })
             .padding(start = 20.dp, end = 4.dp).heightIn(min = 52.dp),
@@ -451,10 +435,8 @@ fun AttachmentsSheet(vm: AppViewModel, doc: OpenDocument) {
     val ctl = doc.controller
     var list by remember { mutableStateOf<List<AttachmentInfo>>(emptyList()) }
     LaunchedEffect(doc.info.generation) { list = vm.attachments(doc) }
-    // the document's own files, as the reference lists them (a comment's file is opened from the comment)
     val files = list.filter { !it.onPage }
     PdfSheet(onDismiss = { ctl.sheet = ViewerSheet.None }, maxHeightFraction = 0.7f) {
-        // the reference sets this title up level with the handle and its back arrow below it
         Box(Modifier.fillMaxWidth().height(44.dp)) {
             Text(
                 stringResource(R.string.sheet_attachments), color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
@@ -499,7 +481,6 @@ fun pdfDateMillis(s: String?): Long? {
     if (s == null) return null
     val m = Regex("""(\d{4})[-/.]?(\d{2})?[-/.]?(\d{2})?[ T]?(\d{2})?:?(\d{2})?:?(\d{2})? ?(Z|UTC|[+-]\d{2}'?\d{2}'?)?""").find(s) ?: return null
     val g = m.groupValues
-    // with a time zone the moment is exact and shows in the phone's local time; without one, as written
     val tz = g[7]
     val zone = when {
         tz.isEmpty() -> java.util.TimeZone.getDefault()
@@ -564,7 +545,6 @@ fun MoreToolsSheet(vm: AppViewModel, doc: OpenDocument) {
         val slots = toolbarSlots(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
         val prefs = vm.quickToolbar
         val tools = prefs.bar.drop(slots) + prefs.grid
-        // six to a row in 85 dp columns, as the reference lays them out
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 5.dp)) {
             val cell = minOf(85.dp, (maxWidth - 2.dp) / 6)
             Column(Modifier.padding(start = 1.dp)) {
@@ -581,7 +561,6 @@ fun MoreToolsSheet(vm: AppViewModel, doc: OpenDocument) {
                 }
             }
         }
-        // Customize toolbar: an outlined pill across the sheet
         Box(
             Modifier.padding(horizontal = 36.dp).fillMaxWidth().height(41.dp).clip(RoundedCornerShape(20.5.dp))
                 .border(2.dp, pdfColors.divider, RoundedCornerShape(20.5.dp))
