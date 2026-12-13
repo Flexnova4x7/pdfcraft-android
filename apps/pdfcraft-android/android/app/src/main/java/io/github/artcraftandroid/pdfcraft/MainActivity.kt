@@ -122,10 +122,10 @@ class MainActivity : ComponentActivity() {
                 else launchSafely { micPermission.launch(android.Manifest.permission.RECORD_AUDIO) }
             }
         }
-        // keep the screen on while reading, if asked, until half an hour without a touch
+        // keep the screen always on while reading a PDF
         lifecycleScope.launch {
             while (true) {
-                val on = vm.keepScreenOn && vm.document != null && System.currentTimeMillis() - lastTouch < 30L * 60 * 1000
+                val on = vm.document != null
                 if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 delay(5_000)
             }
