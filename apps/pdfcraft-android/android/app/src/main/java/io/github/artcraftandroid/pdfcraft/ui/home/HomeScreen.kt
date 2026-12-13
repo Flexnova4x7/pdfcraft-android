@@ -102,7 +102,6 @@ data class FileRow(
 @Composable
 fun HomeRoot(vm: AppViewModel, onBrowse: () -> Unit) {
     val c = pdfColors
-    // Home and its tabs sit on the reference's home background: white, or black in dark mode
     Column(Modifier.fillMaxSize().background(c.home)) {
         Box(Modifier.weight(1f)) {
             when (vm.homeTab) {
@@ -146,12 +145,11 @@ private fun BottomNav(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
     }
 }
 
-/** Home: the app's name and Settings, a welcome, the tools carousel, then Recent, Starred and On device. */
+/** Home: clean minimalist layout with Recent, Starred, On device, and direct PDF picker FAB. */
 @Composable
 private fun HomeTabScreen(vm: AppViewModel, onBrowse: () -> Unit) {
     val c = pdfColors
     var tab by remember { mutableStateOf(0) }
-    var fabMenu by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeleteSelected by remember { mutableStateOf(false) }
@@ -167,7 +165,7 @@ private fun HomeTabScreen(vm: AppViewModel, onBrowse: () -> Unit) {
         ) { Text(stringResource(R.string.home_delete_files_body), color = c.text, fontSize = 14.sp) }
     }
     val settingsLabel = stringResource(R.string.home_settings)
-    val toolsLabel = stringResource(R.string.home_tab_tools)
+    val openLabel = stringResource(R.string.home_open_file)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeTopPadding()) {
             if (vm.selectedFiles.isNotEmpty()) SelectionBar(vm, recent = tab == 0, onDelete = { confirmDeleteSelected = true }) else
@@ -182,10 +180,7 @@ private fun HomeTabScreen(vm: AppViewModel, onBrowse: () -> Unit) {
             }
             LazyColumn(Modifier.weight(1f)) {
                 item {
-                    Text(stringResource(if (vm.recentList.isEmpty()) R.string.home_welcome else R.string.home_welcome_back), color = c.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 16.dp))
-                    Text(stringResource(R.string.home_start_with_tool), color = c.text, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
-                    ToolsCarousel(vm, onBrowse)
-                    Spacer(Modifier.height(16.dp))
+                    Text(stringResource(if (vm.recentList.isEmpty()) R.string.home_welcome else R.string.home_welcome_back), color = c.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
                     Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         listOf(R.string.home_list_recent, R.string.home_list_starred, R.string.home_list_on_device).forEachIndexed { i, label ->
                             Column(Modifier.clickable(role = Role.Tab) { tab = i }.padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -241,23 +236,12 @@ private fun HomeTabScreen(vm: AppViewModel, onBrowse: () -> Unit) {
             }
         }
         FloatingActionButton(
-            onClick = { fabMenu = true },
+            onClick = onBrowse,
             containerColor = c.button,
             contentColor = Color.White,
             shape = CircleShape,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = toolsLabel },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = openLabel },
         ) { Icon(LucideIcons.Plus, null, modifier = Modifier.size(26.dp)) }
-    }
-    if (fabMenu) {
-        PdfSheet(onDismiss = { fabMenu = false }, dim = true) {
-            SheetRow(LucideIcons.FolderOpen, stringResource(R.string.home_open_file), { fabMenu = false; onBrowse() })
-            SheetRow(LucideIcons.Camera, stringResource(R.string.home_new_scan), { fabMenu = false; vm.startScan() })
-            SheetDivider()
-            SheetRow(LucideIcons.FilePenLine, stringResource(R.string.common_tool_edit_pdf), { fabMenu = false; vm.toolForFile(FileTool.Edit) })
-            SheetRow(LucideIcons.FilePlus2, stringResource(R.string.common_tool_create_pdf), { fabMenu = false; vm.openCreate() })
-            SheetRow(LucideIcons.Combine, stringResource(R.string.common_tool_combine), { fabMenu = false; vm.pickFiles(io.github.artcraftandroid.pdfcraft.ui.FilePickKind.Combine) })
-            Spacer(Modifier.height(12.dp))
-        }
     }
     if (confirmClear) {
         io.github.artcraftandroid.pdfcraft.ui.PdfDialog(
@@ -269,36 +253,6 @@ private fun HomeTabScreen(vm: AppViewModel, onBrowse: () -> Unit) {
 
 /** A tool that starts by choosing a PDF. */
 enum class FileTool { Edit, ReadAloud, FillSign, Organize, Compress, Export, Protect, Comment, Crop, Ocr }
-
-/** The row of tools under "Start with a tool". */
-@Composable
-private fun ToolsCarousel(vm: AppViewModel, onBrowse: () -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        CarouselTile(LucideIcons.FolderOpen, stringResource(R.string.home_open_file), ToolHues.crop, onBrowse)
-        CarouselTile(LucideIcons.FilePenLine, stringResource(R.string.common_tool_edit_pdf), ToolHues.edit) { vm.toolForFile(FileTool.Edit) }
-        CarouselTile(LucideIcons.Volume2, stringResource(R.string.common_tool_read_aloud), ToolHues.read) { vm.toolForFile(FileTool.ReadAloud) }
-        CarouselTile(LucideIcons.Signature, stringResource(R.string.common_tool_fill_sign), ToolHues.sign) { vm.toolForFile(FileTool.FillSign) }
-        CarouselTile(LucideIcons.FilePlus2, stringResource(R.string.common_tool_create_pdf), ToolHues.create) { vm.openCreate() }
-        CarouselTile(LucideIcons.LayoutGrid, stringResource(R.string.common_tool_organize), ToolHues.organize) { vm.toolForFile(FileTool.Organize) }
-        CarouselTile(LucideIcons.Combine, stringResource(R.string.common_tool_combine), ToolHues.combine) { vm.pickFiles(io.github.artcraftandroid.pdfcraft.ui.FilePickKind.Combine) }
-        CarouselTile(LucideIcons.FileArchive, stringResource(R.string.common_tool_compress), ToolHues.compress) { vm.toolForFile(FileTool.Compress) }
-        CarouselTile(LucideIcons.FileOutput, stringResource(R.string.common_tool_export), ToolHues.export) { vm.toolForFile(FileTool.Export) }
-        CarouselTile(LucideIcons.FileLock2, stringResource(R.string.common_tool_set_password), ToolHues.protect) { vm.toolForFile(FileTool.Protect) }
-    }
-}
-
-@Composable
-private fun CarouselTile(icon: ImageVector, label: String, hue: Color, onClick: () -> Unit) {
-    val c = pdfColors
-    // 64 dp tiles 16 dp apart, the tool's hue faint behind its icon, an 11 sp name under it
-    Column(Modifier.width(64.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp).semantics { contentDescription = label }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(5.dp)).background(tint(hue, c.dark)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = hue, modifier = Modifier.size(32.dp))
-        }
-        Spacer(Modifier.height(8.dp))
-        io.github.artcraftandroid.pdfcraft.ui.WordWrapLabel(label, c.text, size = 11.sp, lineHeight = 14.sp)
-    }
-}
 
 fun tint(hue: Color, dark: Boolean): Color =
     if (dark) Color(hue.red * 0.22f + 0.07f, hue.green * 0.22f + 0.07f, hue.blue * 0.22f + 0.09f) else Color(hue.red * 0.12f + 0.88f, hue.green * 0.12f + 0.88f, hue.blue * 0.12f + 0.88f)
@@ -355,7 +309,6 @@ fun FileListRow(vm: AppViewModel, r: FileRow, recent: Boolean = false) {
     val c = pdfColors
     val selecting = vm.selectedFiles.isNotEmpty()
     val ticked = r.key in vm.selectedFiles
-    // a long press ticks the file (several can then be shared, combined or deleted together)
     Row(
         Modifier.fillMaxWidth()
             .background(if (ticked) c.toolAccent.copy(alpha = 0.12f) else Color.Transparent)
@@ -375,7 +328,6 @@ fun FileListRow(vm: AppViewModel, r: FileRow, recent: Boolean = false) {
             }
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // where it is, then type, date and size: "PDF  •  Yesterday  •  2.3 MB"
                 Icon(LucideIcons.Smartphone, stringResource(R.string.home_stored_on, r.location), tint = c.textTertiary, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(listOfNotNull("PDF", whenLabel(r.date), r.size.takeIf { it > 0 }?.let { formatSize(it) }).joinToString("  •  "), color = c.textTertiary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -437,8 +389,7 @@ private fun FileGridCell(vm: AppViewModel, r: FileRow, modifier: Modifier, recen
 }
 
 /**
- * A file's "..." sheet: its tools, then Share, Print, Open with, Star, Rename, Duplicate, Save a
- * copy, Remove from recent (Recent) and Delete.
+ * A file's "..." sheet: clean file actions only (Share, Print, Open with, Star, Rename, Duplicate, Save a copy, Delete).
  */
 @Composable
 fun FileSheet(vm: AppViewModel, r: FileRow, recent: Boolean, onDismiss: () -> Unit) {
@@ -457,12 +408,6 @@ fun FileSheet(vm: AppViewModel, r: FileRow, recent: Boolean, onDismiss: () -> Un
         }
         SheetDivider()
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            SheetRow(LucideIcons.FilePenLine, stringResource(R.string.common_tool_edit_pdf), { act { vm.openFor(r, FileTool.Edit) } })
-            SheetRow(LucideIcons.Volume2, stringResource(R.string.common_tool_read_aloud), { act { vm.openFor(r, FileTool.ReadAloud) } })
-            SheetRow(LucideIcons.FileOutput, stringResource(R.string.home_export_as), { act { vm.openFor(r, FileTool.Export) } })
-            SheetRow(LucideIcons.FileArchive, stringResource(R.string.common_tool_compress), { act { vm.openFor(r, FileTool.Compress) } })
-            SheetRow(LucideIcons.FileLock2, stringResource(R.string.common_tool_set_password), { act { vm.openFor(r, FileTool.Protect) } })
-            SheetDivider()
             SheetRow(LucideIcons.Share2, stringResource(R.string.common_share), { act { vm.shareFile(r) } })
             SheetRow(LucideIcons.Printer, stringResource(R.string.home_print), { act { vm.printFile(r) } })
             SheetRow(LucideIcons.ExternalLink, stringResource(R.string.home_open_with), { act { vm.openWith(r) } })
@@ -489,4 +434,3 @@ fun FileSheet(vm: AppViewModel, r: FileRow, recent: Boolean, onDismiss: () -> Un
         ) { Text(stringResource(R.string.home_delete_file_body, r.name), color = c.text, fontSize = 14.sp) }
     }
 }
-
